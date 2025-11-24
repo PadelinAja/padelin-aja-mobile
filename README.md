@@ -22,11 +22,42 @@ Flutter ensures a fast, responsive, and cross-platform experience on both Androi
 
 ---
 
-## 📊 Dataset Source
-The initial dataset (≥100 entries) will focus on **Padel venues and related community information** in Java.  
-Data sources:
-- [https://docs.google.com/spreadsheets/d/12ymaAbHhamWzBvRnOXEskvQe60PCF-trpwEMifoZLBo/edit?usp=sharing] - Our team Google Sheets for the dataset
-- [Ayo.co.id Blog](https://ayo.co.id/blog) – articles and venue information related to padel.  
+## 🔗 Integration Flow With Web Service
+
+A key component of this project is the integration between the Flutter mobile app and the Django web application created during the Mid-Semester Project. This connection is achieved through a standardized Web Service Integration Flow, which includes:
+
+**1. RESTful API Endpoints**
+The Django backend exposes REST API endpoints (using Django REST Framework or custom JSON views) for:
+- Venue data
+- Event listings
+- Article content
+- User authentication (login, register, token/Session based)
+- Commenting and community interactions
+- Profile management
+
+**2. Mobile App Consumption**
+The Flutter application communicates with the Django backend by:
+- Sending HTTP requests (GET, POST, PUT, DELETE)
+- Handling JSON responses
+- Managing authentication tokens (JWT or session-based)
+- Displaying synced data in real-time
+
+**3. Data Synchronization**
+All data displayed in the mobile app is sourced directly from the web application database via API calls. This ensures:
+- Consistent content across web and mobile
+- Instant updates when admins create or modify data in Django
+- Unified user account and login system
+
+**4. Security and Access Control**
+- Authentication tokens protect user accounts and profiles
+- Authorization ensures only permitted roles can modify certain resources
+- HTTPS implementation (if deployed) protects data transmission
+
+**5. Error Handling & Fallbacks**
+Both platforms implement:
+- Helpful error messages
+- Retry logic for unstable connections
+- Input checks on both the app and the server to prevent invalid data from being submitted
 
 ---
 
@@ -67,11 +98,6 @@ Each group member is responsible for one module:
 - **Guest**: Can comment and give rating on venues.
 - **Owner/Author**: Can add/edit/delete own venues, add/edit/delete own articles, and add/edit/delete own fun match.
 - **Admin**: Can add/edit/delete all venues, add/edit/delete all articles, add/edit/delete tournament, and moderate content.  
-
----
-
-## 🚀 Deployment
-- **PWS Deployment Link**: *https://pbp.cs.ui.ac.id/roben.joseph/padelinaja*  
 
 ---
 
