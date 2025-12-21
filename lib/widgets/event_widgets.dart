@@ -1,92 +1,53 @@
 import 'package:flutter/material.dart';
-import 'package:padelinaja_mobile/models/models.dart';
+import 'package:intl/intl.dart';
+import 'package:http/http.dart' as http;
+import '../models/models.dart';
+import '../screens/edit_event_page.dart';
+import '../screens/venue_detail_page.dart';
 
+final dateFormatter = DateFormat("dd MMM yyyy, HH:mm");
+final currencyFormatter = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
 const Color kPrimaryPurple = Color(0xFF6A1B9A);
-const Color kAccentYellow = Color(0xFFFFD700);
-
-ImageProvider _getEventImage(String? url) {
-  if (url != null && url.isNotEmpty) {
-    return NetworkImage(url);
-  }
-  return const NetworkImage(
-      "https://placehold.co/600x400/EEE/31343C?text=No+Image");
-}
 
 class EventCard extends StatelessWidget {
   final Event event;
   final VoidCallback onTap;
+
   const EventCard({super.key, required this.event, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4))],
+        ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               flex: 3,
               child: ClipRRect(
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(16)),
-                child: Image(
-                  image: _getEventImage(event.imageUrl),
-                  fit: BoxFit.cover,
-                  errorBuilder: (c, o, s) => Container(
-                      color: Colors.grey[300],
-                      child: const Icon(Icons.broken_image)),
-                ),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                child: event.imageUrl.isNotEmpty
+                    ? Image.network(event.imageUrl, width: double.infinity, fit: BoxFit.cover, errorBuilder: (ctx, _, __) => Container(color: Colors.grey[200], child: const Icon(Icons.broken_image, color: Colors.grey)))
+                    : Container(color: kPrimaryPurple.withValues(alpha: 0.1), child: const Center(child: Icon(Icons.sports_tennis, size: 40, color: kPrimaryPurple))),
               ),
             ),
             Expanded(
-              flex: 4,
+              flex: 2,
               child: Padding(
-                padding: const EdgeInsets.all(12.0),
+                padding: const EdgeInsets.all(12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(event.name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 16)),
-                        const SizedBox(height: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                              color: Colors.purple[50],
-                              borderRadius: BorderRadius.circular(4)),
-                          child: Text(event.type,
-                              style: const TextStyle(
-                                  fontSize: 10, color: kPrimaryPurple)),
-                        ),
-                      ],
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _iconText(Icons.calendar_today,
-                            dateFormatter.format(event.date)),
-                        const SizedBox(height: 4),
-                        _iconText(Icons.location_on,
-                            "${event.venue.name}, ${event.venue.city}"),
-                        const SizedBox(height: 6),
-                        Text(currencyFormatter.format(event.price),
-                            style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: kPrimaryPurple)),
-                      ],
-                    ),
+                    Text(event.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    Text(dateFormatter.format(event.date), style: TextStyle(color: Colors.grey[600], fontSize: 12)),
+                    Text(currencyFormatter.format(event.price), style: const TextStyle(fontWeight: FontWeight.bold, color: kPrimaryPurple)),
                   ],
                 ),
               ),
@@ -96,91 +57,120 @@ class EventCard extends StatelessWidget {
       ),
     );
   }
-
-  Widget _iconText(IconData icon, String text) {
-    return Row(
-      children: [
-        Icon(icon, size: 12, color: Colors.grey),
-        const SizedBox(width: 4),
-        Expanded(
-            child: Text(text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, color: Colors.grey))),
-      ],
-    );
-  }
 }
 
 class EventDetailDialog extends StatelessWidget {
   final Event event;
-  const EventDetailDialog({super.key, required this.event});
+  final VoidCallback onRefresh;
+
+  const EventDetailDialog({super.key, required this.event, required this.onRefresh});
+
+  Future<void> _deleteEvent(BuildContext context) async {
+    final confirm = await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Delete Event"),
+        content: const Text("Are you sure? This cannot be undone."),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("Delete", style: TextStyle(color: Colors.red))),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    final url = Uri.parse('http://127.0.0.1:8000/delete-event-flutter/${event.id}/');
+    final response = await http.post(url);
+
+    if (context.mounted) {
+      if (response.statusCode == 200) {
+        Navigator.pop(context);
+        onRefresh();
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Event deleted!")));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Failed to delete (Permission denied?)")));
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: Container(
+      child: Padding(
         padding: const EdgeInsets.all(20),
-        constraints: const BoxConstraints(maxWidth: 400),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircleAvatar(
-                radius: 40,
-                backgroundImage:
-                    _getEventImage(event.imageUrl)
-                ),
+            Text(event.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
             const SizedBox(height: 10),
-            Text(event.name,
-                textAlign: TextAlign.center,
-                style:
-                    const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-            Text(event.type, style: TextStyle(color: Colors.grey[600])),
+            const Divider(),
             const SizedBox(height: 10),
-            Text(currencyFormatter.format(event.price),
-                style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: kPrimaryPurple)),
-            const Divider(height: 20),
-            _detailRow(
-                Icons.calendar_month, "Date", dateFormatter.format(event.date)),
-            const SizedBox(height: 10),
-            _detailRow(Icons.location_city, "Venue", event.venue.name),
-            const SizedBox(height: 10),
-            _detailRow(Icons.map, "Address", event.venue.address),
+            _row(Icons.calendar_today, dateFormatter.format(event.date)),
+            const SizedBox(height: 8),
+            _row(Icons.attach_money, currencyFormatter.format(event.price)),
+            const SizedBox(height: 8),
+            _row(Icons.location_on, "${event.venue.name}, ${event.venue.city}"),
+            const SizedBox(height: 8),
+            _row(Icons.category, event.type),
             const SizedBox(height: 20),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: kAccentYellow,
-                  foregroundColor: Colors.black),
+            
+            if (event.isOwner) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
+                    icon: const Icon(Icons.edit, size: 16, color: Colors.white),
+                    label: const Text("Edit", style: TextStyle(color: Colors.white)),
+                    onPressed: () async {
+                       final result = await Navigator.push(context, MaterialPageRoute(builder: (context) => EditEventPage(event: event)));
+                        if (result == true) {
+                          Navigator.pop(context);
+                          onRefresh();
+                        }
+                    },
+                  ),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                    icon: const Icon(Icons.delete, size: 16, color: Colors.white),
+                    label: const Text("Delete", style: TextStyle(color: Colors.white)),
+                    onPressed: () => _deleteEvent(context),
+                  ),
+                ],
+              ),
+            ] else ...[
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: kPrimaryPurple,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => VenueDetailPage(venue: event.venue)),
+                    );
+                  },
+                  child: const Text("Check Venue detail here!", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text("Close"),
-            )
+              child: const Text("Close", style: TextStyle(color: Colors.grey)),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _detailRow(IconData icon, String label, String value) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 20, color: kPrimaryPurple),
-        const SizedBox(width: 10),
-        Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label,
-              style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                  color: Colors.grey)),
-          Text(value, style: const TextStyle(fontSize: 14)),
-        ]))
-      ],
-    );
+  Widget _row(IconData icon, String text) {
+    return Row(children: [Icon(icon, size: 18, color: Colors.grey[600]), const SizedBox(width: 8), Expanded(child: Text(text, style: const TextStyle(fontSize: 14)))]);
   }
 }
