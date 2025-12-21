@@ -33,7 +33,7 @@ class _EditEventPageState extends State<EditEventPage> {
 
   Future<void> submitEdit() async {
     final url = Uri.parse('http://127.0.0.1:8000/update-event-flutter/${widget.event.id}/');
-    
+
     final response = await http.post(
       url,
       headers: {"Content-Type": "application/json"},
@@ -46,12 +46,12 @@ class _EditEventPageState extends State<EditEventPage> {
       }),
     );
 
+    if (!mounted) return;
+
     if (response.statusCode == 200) {
-      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Event Updated!")));
       Navigator.pop(context, true);
     } else {
-      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: ${response.body}")));
     }
   }
@@ -80,32 +80,38 @@ class _EditEventPageState extends State<EditEventPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Edit Event"), backgroundColor: Colors.white, foregroundColor: Colors.black, elevation: 1),
+      appBar: AppBar(
+          title: const Text("Edit Event"),
+          backgroundColor: Colors.white,
+          foregroundColor: Colors.black,
+          elevation: 1),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
             TextFormField(
-              controller: _nameController, 
+              controller: _nameController,
               decoration: _inputDecoration("Event Name"),
               validator: (val) => val!.isEmpty ? "Required" : null,
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
+              // ignore: deprecated_member_use
               value: _selectedType,
               decoration: _inputDecoration("Category"),
-              items: ["Fun Match", "Tournament", "Sparring"].map((val) => DropdownMenuItem(value: val, child: Text(val))).toList(),
+              items: ["Fun Match", "Tournament", "Sparring"]
+                  .map((val) => DropdownMenuItem(value: val, child: Text(val)))
+                  .toList(),
               onChanged: (val) => setState(() => _selectedType = val!),
             ),
             const SizedBox(height: 16),
-             InkWell(
-                onTap: () => _selectDate(context), 
+            InkWell(
+                onTap: () => _selectDate(context),
                 child: InputDecorator(
-                  decoration: _inputDecoration("Date & Time", icon: Icons.calendar_today), 
-                  child: Text("${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year} ${_selectedDate.hour}:${_selectedDate.minute}")
-                )
-              ),
+                    decoration: _inputDecoration("Date & Time", icon: Icons.calendar_today),
+                    child: Text(
+                        "${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year} ${_selectedDate.hour}:${_selectedDate.minute}"))),
             const SizedBox(height: 16),
             TextFormField(
               controller: _priceController,
@@ -120,7 +126,8 @@ class _EditEventPageState extends State<EditEventPage> {
             ),
             const SizedBox(height: 30),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: kPrimaryPurple, padding: const EdgeInsets.symmetric(vertical: 16)),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: kPrimaryPurple, padding: const EdgeInsets.symmetric(vertical: 16)),
               onPressed: submitEdit,
               child: const Text("Save Changes", style: TextStyle(color: Colors.white)),
             ),

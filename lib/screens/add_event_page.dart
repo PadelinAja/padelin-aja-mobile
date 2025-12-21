@@ -14,16 +14,14 @@ class AddEventPage extends StatefulWidget {
 
 class _AddEventPageState extends State<AddEventPage> {
   final _formKey = GlobalKey<FormState>();
-  
-  final _nameController = TextEditingController();
-  final _priceController = TextEditingController();
-  final _imageUrlController = TextEditingController();
-  
-  List<Venue> _venues = []; 
-  
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _priceController = TextEditingController();
+  final TextEditingController _imageUrlController = TextEditingController();
   String _selectedType = "Fun Match";
-  Venue? _selectedVenue;
-  DateTime? _selectedDate;
+  DateTime _selectedDate = DateTime.now();
+  
+  List<Venue> _venues = [];
+  String? _selectedVenueId;
 
   @override
   void initState() {
@@ -32,48 +30,61 @@ class _AddEventPageState extends State<AddEventPage> {
   }
 
   Future<void> fetchVenues() async {
-    final url = Uri.parse('http://127.0.0.1:8000/api/venues/'); 
     try {
-      final response = await http.get(url);
+      final response = await http.get(Uri.parse('http://127.0.0.1:8000/api/venues/'));
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
         setState(() {
           _venues = data.map((json) => Venue.fromJson(json)).toList();
+          if (_venues.isNotEmpty) {
+            _selectedVenueId = _venues[0].id;
+          }
         });
       }
-    } catch (e) {}
+    } catch (e) {
+      debugPrint("Error fetching venues: $e");
+    }
   }
 
   Future<void> submitEvent() async {
-    final url = Uri.parse('http://127.0.0.1:8000/create-event-flutter/');
-    
-    final response = await http.post(
-      url,
-      headers: {"Content-Type": "application/json"},
-      body: jsonEncode({
-        "name": _nameController.text,
-        "price": _priceController.text,
-        "date": _selectedDate!.toIso8601String(),
-        "venue_id": _selectedVenue!.id,
-        "type": _selectedType,
-        "image_url": _imageUrlController.text,
-      }),
-    );
+    if (!_formKey.currentState!.validate() || _selectedVenueId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Please fill all fields and select a venue")));
+      return;
+    }
 
-    if (response.statusCode == 200) {
+    final url = Uri.parse('http://127.0.0.1:8000/create-event-flutter/');
+    try {
+      final response = await http.post(
+        url,
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "name": _nameController.text,
+          "price": _priceController.text,
+          "type": _selectedType,
+          "date": _selectedDate.toIso8601String(),
+          "image_url": _imageUrlController.text,
+          "venue_id": _selectedVenueId,
+        }),
+      );
+
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Event Saved!")));
-      Navigator.pop(context, true);
-    } else {
+
+      if (response.statusCode == 200) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Event Created Successfully!")));
+        Navigator.pop(context, true);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Failed to create event.")));
+      }
+    } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: ${response.body}")));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: $e")));
     }
   }
 
   Future<void> _selectDate(BuildContext context) async {
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: DateTime.now(),
+      initialDate: _selectedDate,
       firstDate: DateTime.now(),
       lastDate: DateTime(2101),
     );
@@ -81,7 +92,7 @@ class _AddEventPageState extends State<AddEventPage> {
     if (picked != null) {
       final TimeOfDay? time = await showTimePicker(
         context: context,
-        initialTime: TimeOfDay.now(),
+        initialTime: TimeOfDay.fromDateTime(_selectedDate),
       );
       if (time != null) {
         setState(() {
@@ -94,81 +105,64 @@ class _AddEventPageState extends State<AddEventPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Add New Event"), backgroundColor: Colors.white, foregroundColor: Colors.black, elevation: 1),
-      body: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
+      appBar: AppBar(title: const Text("Create Event"), backgroundColor: Colors.white, foregroundColor: Colors.black, elevation: 1),
+      body: _venues.isEmpty 
+        ? const Center(child: CircularProgressIndicator()) 
+        : Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(20),
             children: [
               TextFormField(
-                controller: _nameController, 
-                decoration: _inputDecoration("Event Name"), 
-                validator: (val) => (val == null || val.isEmpty) ? "Required" : null
+                controller: _nameController,
+                decoration: _inputDecoration("Event Name"),
+                validator: (val) => val!.isEmpty ? "Required" : null,
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
-                value: _selectedType,
-                decoration: _inputDecoration("Category"), 
-                items: ["Fun Match", "Tournament", "Sparring"].map((val) => DropdownMenuItem(value: val, child: Text(val))).toList(), 
-                onChanged: (val) => setState(() => _selectedType = val!)
+                // ignore: deprecated_member_use
+                value: _selectedVenueId,
+                decoration: _inputDecoration("Select Venue"),
+                items: _venues.map((v) => DropdownMenuItem(value: v.id, child: Text(v.name))).toList(),
+                onChanged: (val) => setState(() => _selectedVenueId = val),
               ),
               const SizedBox(height: 16),
-              DropdownButtonFormField<Venue>(
-                value: _selectedVenue,
-                decoration: _inputDecoration("Venue"),
-                hint: const Text("Select a Venue"),
-                isExpanded: true,
-                items: _venues.map((venue) => DropdownMenuItem(value: venue, child: Text("${venue.name} (${venue.city})", overflow: TextOverflow.ellipsis))).toList(),
-                onChanged: (val) => setState(() => _selectedVenue = val),
-                validator: (val) => val == null ? "Please select a venue" : null,
+              DropdownButtonFormField<String>(
+                // ignore: deprecated_member_use
+                value: _selectedType,
+                decoration: _inputDecoration("Category"),
+                items: ["Fun Match", "Tournament", "Sparring"].map((val) => DropdownMenuItem(value: val, child: Text(val))).toList(),
+                onChanged: (val) => setState(() => _selectedType = val!),
               ),
               const SizedBox(height: 16),
               InkWell(
                 onTap: () => _selectDate(context), 
                 child: InputDecorator(
                   decoration: _inputDecoration("Date & Time", icon: Icons.calendar_today), 
-                  child: Text(
-                    _selectedDate == null ? "Select Date & Time" : "${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year} ${_selectedDate!.hour}:${_selectedDate!.minute}",
-                    style: TextStyle(color: _selectedDate == null ? Colors.grey[600] : Colors.black)
-                  )
+                  child: Text("${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year} ${_selectedDate.hour}:${_selectedDate.minute}")
                 )
               ),
-              if (_selectedDate == null) const Padding(padding: EdgeInsets.only(top: 5, left: 12), child: Text("Required", style: TextStyle(color: Colors.red, fontSize: 12))),
               const SizedBox(height: 16),
               TextFormField(
-                controller: _priceController, 
-                decoration: _inputDecoration("Price (Rp)"), 
-                keyboardType: TextInputType.number, 
-                validator: (val) => (val == null || val.isEmpty || int.tryParse(val) == null) ? "Invalid price" : null
+                controller: _priceController,
+                decoration: _inputDecoration("Price"),
+                keyboardType: TextInputType.number,
+                validator: (val) => val!.isEmpty ? "Required" : null,
               ),
               const SizedBox(height: 16),
               TextFormField(
-                controller: _imageUrlController, 
-                decoration: _inputDecoration("Image URL (Optional)"), 
-                keyboardType: TextInputType.url, 
+                controller: _imageUrlController,
+                decoration: _inputDecoration("Image URL"),
               ),
               const SizedBox(height: 30),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: kPrimaryPurple, padding: const EdgeInsets.symmetric(vertical: 16)),
-                  onPressed: () {
-                    if (_formKey.currentState!.validate() && _selectedDate != null) {
-                      if (_selectedDate!.isBefore(DateTime.now())) {
-                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Error: Date cannot be in the past!")));
-                        return;
-                      }
-                      submitEvent();
-                    }
-                  },
-                  child: const Text("Submit Event", style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-                ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: kPrimaryPurple, padding: const EdgeInsets.symmetric(vertical: 16)),
+                onPressed: submitEvent,
+                child: const Text("Create Event", style: TextStyle(color: Colors.white)),
               ),
             ],
           ),
         ),
-      ),
     );
   }
 
@@ -179,7 +173,6 @@ class _AddEventPageState extends State<AddEventPage> {
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
       filled: true,
       fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12)
     );
   }
 }

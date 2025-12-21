@@ -23,7 +23,9 @@ class EventCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4))],
+          boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4))
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -33,8 +35,14 @@ class EventCard extends StatelessWidget {
               child: ClipRRect(
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
                 child: event.imageUrl.isNotEmpty
-                    ? Image.network(event.imageUrl, width: double.infinity, fit: BoxFit.cover, errorBuilder: (ctx, _, __) => Container(color: Colors.grey[200], child: const Icon(Icons.broken_image, color: Colors.grey)))
-                    : Container(color: kPrimaryPurple.withValues(alpha: 0.1), child: const Center(child: Icon(Icons.sports_tennis, size: 40, color: kPrimaryPurple))),
+                    ? Image.network(event.imageUrl,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (ctx, _, __) => Container(
+                            color: Colors.grey[200], child: const Icon(Icons.broken_image, color: Colors.grey)))
+                    : Container(
+                        color: kPrimaryPurple.withValues(alpha: 0.1),
+                        child: const Center(child: Icon(Icons.sports_tennis, size: 40, color: kPrimaryPurple))),
               ),
             ),
             Expanded(
@@ -45,9 +53,13 @@ class EventCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(event.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    Text(event.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                     Text(dateFormatter.format(event.date), style: TextStyle(color: Colors.grey[600], fontSize: 12)),
-                    Text(currencyFormatter.format(event.price), style: const TextStyle(fontWeight: FontWeight.bold, color: kPrimaryPurple)),
+                    Text(currencyFormatter.format(event.price),
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: kPrimaryPurple)),
                   ],
                 ),
               ),
@@ -73,7 +85,9 @@ class EventDetailDialog extends StatelessWidget {
         content: const Text("Are you sure? This cannot be undone."),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("Cancel")),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("Delete", style: TextStyle(color: Colors.red))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text("Delete", style: TextStyle(color: Colors.red))),
         ],
       ),
     );
@@ -83,14 +97,14 @@ class EventDetailDialog extends StatelessWidget {
     final url = Uri.parse('http://127.0.0.1:8000/delete-event-flutter/${event.id}/');
     final response = await http.post(url);
 
-    if (context.mounted) {
-      if (response.statusCode == 200) {
-        Navigator.pop(context);
-        onRefresh();
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Event deleted!")));
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Failed to delete (Permission denied?)")));
-      }
+    if (!context.mounted) return;
+
+    if (response.statusCode == 200) {
+      Navigator.pop(context);
+      onRefresh();
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Event deleted!")));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Failed to delete (Permission denied?)")));
     }
   }
 
@@ -115,7 +129,6 @@ class EventDetailDialog extends StatelessWidget {
             const SizedBox(height: 8),
             _row(Icons.category, event.type),
             const SizedBox(height: 20),
-            
             if (event.isOwner) ...[
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -125,11 +138,15 @@ class EventDetailDialog extends StatelessWidget {
                     icon: const Icon(Icons.edit, size: 16, color: Colors.white),
                     label: const Text("Edit", style: TextStyle(color: Colors.white)),
                     onPressed: () async {
-                       final result = await Navigator.push(context, MaterialPageRoute(builder: (context) => EditEventPage(event: event)));
-                        if (result == true) {
-                          Navigator.pop(context);
-                          onRefresh();
-                        }
+                      final result = await Navigator.push(
+                          context, MaterialPageRoute(builder: (context) => EditEventPage(event: event)));
+                      
+                      if (!context.mounted) return;
+
+                      if (result == true) {
+                        Navigator.pop(context);
+                        onRefresh();
+                      }
                     },
                   ),
                   ElevatedButton.icon(
@@ -155,7 +172,8 @@ class EventDetailDialog extends StatelessWidget {
                       MaterialPageRoute(builder: (context) => VenueDetailPage(venue: event.venue)),
                     );
                   },
-                  child: const Text("Check Venue detail here!", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  child: const Text("Check Venue detail here!",
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -171,6 +189,10 @@ class EventDetailDialog extends StatelessWidget {
   }
 
   Widget _row(IconData icon, String text) {
-    return Row(children: [Icon(icon, size: 18, color: Colors.grey[600]), const SizedBox(width: 8), Expanded(child: Text(text, style: const TextStyle(fontSize: 14)))]);
+    return Row(children: [
+      Icon(icon, size: 18, color: Colors.grey[600]),
+      const SizedBox(width: 8),
+      Expanded(child: Text(text, style: const TextStyle(fontSize: 14)))
+    ]);
   }
 }
