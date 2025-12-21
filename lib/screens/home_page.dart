@@ -23,7 +23,7 @@ class MyHomePage extends StatelessWidget {
       drawer: const LeftDrawer(),
       body: ListView(
         children: [
-          // --- HERO SECTION ---
+          //HERO SECTION
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 60),
@@ -107,7 +107,7 @@ class MyHomePage extends StatelessWidget {
             ),
           ),
 
-          // --- TOP VENUES SECTION ---
+          //TOP VENUES SECTION
           Padding(
             padding: const EdgeInsets.all(20.0),
             child: Column(
@@ -123,7 +123,6 @@ class MyHomePage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 24),
-                // Grid for main venue cards
                 GridView.count(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -142,7 +141,7 @@ class MyHomePage extends StatelessWidget {
             ),
           ),
 
-          // --- UPCOMING MATCH SECTION ---
+          // UPCOMING MATCH SECTION
           Padding(
             padding: const EdgeInsets.all(20.0),
             child: Column(
@@ -177,7 +176,7 @@ class MyHomePage extends StatelessWidget {
             ),
           ),
 
-          // --- FOOTER ---
+          //FOOTER
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 40),
             child: Center(

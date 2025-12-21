@@ -17,7 +17,6 @@ class MyApp extends StatelessWidget {
         useMaterial3: true,
         colorSchemeSeed: const Color(0xFF6A1B9A),
       ),
-      // This is the key line that shows your work
       home: const MyHomePage(), 
     );
   }
