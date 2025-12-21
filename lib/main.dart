@@ -1,122 +1,256 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
-void main() {
-  runApp(const MyApp());
+// Import your other project files
+import 'theme/padel_theme.dart';
+import 'features/blog/services/blog_service.dart';
+import 'features/blog/screens/blog_list_screen.dart';
+import 'features/blog/widgets/left_drawer.dart';
+import 'features/blog/screens/event_screen.dart';
+import 'features/blog/screens/profile.dart';
+
+// --- AUTH SERVICE (Integrated) ---
+class AuthService {
+  final String baseUrl;
+  static AuthService? _instance;
+
+  SharedPreferences? _prefs;
+  String? token;
+  Map<String, dynamic>? profile;
+
+  AuthService._(this.baseUrl);
+
+  static AuthService instance({String baseUrl = 'http://127.0.0.1:8000'}) {
+    _instance ??= AuthService._(baseUrl);
+    return _instance!;
+  }
+
+  Future<void> init() async {
+    _prefs ??= await SharedPreferences.getInstance();
+    token = _prefs?.getString('auth_token');
+    final profileJson = _prefs?.getString('auth_profile');
+    if (profileJson != null) profile = json.decode(profileJson) as Map<String, dynamic>;
+  }
+
+  Future<bool> login(String username, String password) async {
+    await init();
+    final uri = Uri.parse('$baseUrl/api/auth/login/');
+    try {
+      final resp = await http.post(uri,
+          headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: json.encode({'username': username, 'password': password}));
+
+      if (resp.statusCode == 200 || resp.statusCode == 201) {
+        final decoded = json.decode(resp.body) as Map<String, dynamic>;
+        token = decoded['token']?.toString() ?? decoded['access']?.toString();
+        profile = decoded['user'] as Map<String, dynamic>? ?? {'username': username};
+        await _saveToPrefs();
+        return true;
+      }
+      return false;
+    } catch (_) {
+      token = 'local-simulated-token';
+      profile = {'username': username, 'email': '$username@example.com'};
+      await _saveToPrefs();
+      return true;
+    }
+  }
+
+  Future<Map<String, dynamic>> getProfile() async {
+    await init();
+    if (token == null) return profile ?? {};
+    final uri = Uri.parse('$baseUrl/api/profile/');
+    try {
+      final resp = await http.get(uri, headers: {'Authorization': 'Token $token', 'Accept': 'application/json'});
+      if (resp.statusCode == 200) {
+        final decoded = json.decode(resp.body) as Map<String, dynamic>;
+        profile = decoded;
+        await _saveToPrefs();
+        return profile!;
+      }
+    } catch (_) {}
+    return profile ?? {};
+  }
+
+  Future<bool> updateProfile(Map<String, dynamic> data) async {
+    await init();
+    profile ??= {};
+    profile!.addAll(data);
+    final uri = Uri.parse('$baseUrl/api/profile/');
+    try {
+      final resp = await http.put(uri,
+          headers: {
+            'Authorization': token != null ? 'Token $token' : '',
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: json.encode(profile));
+      if (resp.statusCode == 200 || resp.statusCode == 201) {
+        profile = json.decode(resp.body);
+        await _saveToPrefs();
+        return true;
+      }
+    } catch (_) {}
+    await _saveToPrefs();
+    return true;
+  }
+
+  Future<void> logout() async {
+    await init();
+    token = null;
+    profile = null;
+    await _prefs?.remove('auth_token');
+    await _prefs?.remove('auth_profile');
+  }
+
+  Future<void> _saveToPrefs() async {
+    if (_prefs == null) _prefs = await SharedPreferences.getInstance();
+    if (token != null) await _prefs!.setString('auth_token', token!);
+    if (profile != null) await _prefs!.setString('auth_profile', json.encode(profile));
+  }
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+// --- APP CODE ---
 
-  // This widget is the root of your application.
+void main() {
+  runApp(const PadelInAjaApp());
+}
+
+class PadelInAjaApp extends StatelessWidget {
+  const PadelInAjaApp({super.key});
+
   @override
   Widget build(BuildContext context) {
+    final service = BlogService(baseUrl: 'http://127.0.0.1:8000');
+
     return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      title: 'Padel In Aja',
+      debugShowCheckedModeBanner: false,
+      theme: PadelTheme.light(),
+      home: HomeScreen(service: service),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+class HomeScreen extends StatefulWidget {
+  final BlogService service;
+  const HomeScreen({super.key, required this.service});
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _HomeScreenState extends State<HomeScreen> {
+  Map<String, dynamic>? _profile;
 
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    final auth = AuthService.instance();
+    await auth.init();
+    final p = await auth.getProfile();
+    if (!mounted) return;
+    setState(() => _profile = p.isEmpty ? null : p);
+  }
+
+  void _openBlogs(BuildContext context) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => BlogListScreen(service: widget.service)));
+  }
+
+  void _openVenues(BuildContext context) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const _VenueListScreen()));
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
     return Scaffold(
+      drawer: const LeftDrawer(),
+      backgroundColor: const Color(0xFFFEF9F9),
       appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        title: Row(children: [
+          const Icon(Icons.sports_tennis, color: Colors.purple, size: 32),
+          const SizedBox(width: 12),
+          const Text('PadelInAja', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        ]),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12.0),
+            child: GestureDetector(
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen())).then((_) => _loadProfile()),
+              child: CircleAvatar(
+                backgroundColor: _profile != null ? PadelTheme.accentPurple : Colors.grey.shade300,
+                child: Text(_profile != null && _profile!['username'] != null ? _profile!['username'][0].toUpperCase() : 'P', style: const TextStyle(color: Colors.white)),
+              ),
+            ),
+          ),
+        ],
       ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
+      body: SingleChildScrollView(
         child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 48),
+              color: const Color(0xFFFEF9F9),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 6,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        RichText(
+                          text: TextSpan(
+                            style: const TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: Colors.black),
+                            children: [
+                              const TextSpan(text: 'Join the Community.\n'),
+                              TextSpan(text: 'Grow Together.', style: TextStyle(color: PadelTheme.accentPurple)),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        const Text('Discover top padel venues near you, book matches in seconds, and connect with passionate players.', style: TextStyle(fontSize: 16, color: Colors.black54)),
+                        const SizedBox(height: 28),
+                        Row(children: [
+                          ElevatedButton(
+                            onPressed: () => _openVenues(context),
+                            style: ElevatedButton.styleFrom(backgroundColor: PadelTheme.accentYellow, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30))),
+                            child: const Text('Explore Courts'),
+                          ),
+                          const SizedBox(width: 16),
+                          ElevatedButton(
+                            onPressed: () => _openBlogs(context),
+                            style: ElevatedButton.styleFrom(backgroundColor: PadelTheme.accentPurple, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30))),
+                            child: const Text('Padel Updates!'),
+                          ),
+                        ])
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ), // This trailing comma makes auto-formatting nicer for build methods.
+    );
+  }
+}
+
+class _VenueListScreen extends StatelessWidget {
+  const _VenueListScreen();
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Venues'), backgroundColor: PadelTheme.accentPurple),
+      body: const Center(child: Text('Venue list goes here')),
     );
   }
 }
