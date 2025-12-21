@@ -105,3 +105,10 @@ Each group member is responsible for one module:
 - **Figma Design Link**: *https://www.figma.com/design/xFBIqDvxI7vpdOzg797Bpq/PadelinAja?node-id=0-1&t=mNJyioSrtGSJRorF-1*
 
 ---
+
+
+## Build Status
+[![Build Status](https://app.bitrise.io/app/5c9e39e0-99c7-4bef-9452-6baad5c3a7ae/status.svg?token=2N_JXA8Y2F8DTbJixnn33g&branch=main)](https://app.bitrise.io/app/5c9e39e0-99c7-4bef-9452-6baad5c3a7ae)
+
+## Link
+https://app.bitrise.io/app/5c9e39e0-99c7-4bef-9452-6baad5c3a7ae/installable-artifacts/9c24a0389d89269f/public-install-page/f07a767134d5957d9d56d13d0b799a01
